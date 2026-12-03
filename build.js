@@ -70,6 +70,7 @@ function mergeSets(setNames) {
     setNames.forEach((setName) => {
         if (allTokens[setName]) {
             for (const [key, value] of Object.entries(allTokens[setName])) {
+                if (key.startsWith('$')) continue; // set-level metadata ($extensions) is not a token
                 merged[key] = { ...merged[key], ...value };
             }
         }
@@ -83,12 +84,20 @@ const commonSets = Object.keys(allTokens).filter(key =>
     !key.includes('Color modes/')
 );
 
+// Color mode set names differ by exporter: "Light mode"/"Dark mode" (older export) or "Light"/"Dark"
+// (Figma mode names, current plugin export). Accept either so a rename never drops the color tokens.
+function colorModeSet(...names) {
+    const found = names.map(n => `1. Color modes/${n}`).find(n => allTokens[n]);
+    if (!found) throw new Error(`Color mode set not found in tokens.json (tried: ${names.join(', ')})`);
+    return found;
+}
+
 // Build light mode: common + light color mode
-const lightSets = [...commonSets, '1. Color modes/Light mode'];
+const lightSets = [...commonSets, colorModeSet('Light mode', 'Light')];
 const lightTokens = mergeSets(lightSets);
 
 // Build dark mode: common + dark color mode
-const darkSets = [...commonSets, '1. Color modes/Dark mode'];
+const darkSets = [...commonSets, colorModeSet('Dark mode', 'Dark')];
 const darkTokens = mergeSets(darkSets);
 
 // Build light tokens (main tokens.css)
